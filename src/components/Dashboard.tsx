@@ -4,16 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase";
 import type { Processo, ProcessoUpdate } from "@/lib/types";
+import { calcularStatusPrazo } from "@/lib/prazos";
 import SummaryCards from "./SummaryCards";
-import Filters, { type FiltersState } from "./Filters";
+import Filters, { EMPTY_FILTERS, type FiltersState } from "./Filters";
 import ProcessRow from "./ProcessRow";
-
-const EMPTY_FILTERS: FiltersState = {
-  grupo: "",
-  prioridade: "",
-  etapa: "",
-  busca: "",
-};
 
 export default function Dashboard({
   initialProcessos,
@@ -80,10 +74,17 @@ export default function Dashboard({
 
   const filtered = useMemo(() => {
     const busca = filters.busca.trim().toLowerCase();
+    const hoje = new Date();
     return processos.filter((p) => {
       if (filters.grupo && p.grupo_despesa !== filters.grupo) return false;
       if (filters.prioridade && p.prioridade !== filters.prioridade) return false;
       if (filters.etapa !== "" && p.etapa_idx !== Number(filters.etapa)) return false;
+      if (filters.modalidade && p.modalidade_tramite !== filters.modalidade) return false;
+      if (filters.statusPrazo) {
+        if (!p.data_provocacao || !p.categoria_prazo) return false;
+        const status = calcularStatusPrazo(p.data_provocacao, p.categoria_prazo, hoje);
+        if (status.situacao !== filters.statusPrazo) return false;
+      }
       if (busca && !p.objeto.toLowerCase().includes(busca)) return false;
       return true;
     });
@@ -127,9 +128,10 @@ export default function Dashboard({
         <div className="rounded-sm border border-border bg-surface">
           <div className="hidden grid-cols-12 gap-3 border-b border-border px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-foreground-muted sm:grid">
             <div className="col-span-2">Grupo de despesa</div>
-            <div className="col-span-4">Objeto</div>
+            <div className="col-span-3">Objeto</div>
             <div className="col-span-2">Valor previsto</div>
-            <div className="col-span-3">Etapa atual</div>
+            <div className="col-span-2">Etapa atual</div>
+            <div className="col-span-2">Prazo SEAD</div>
             <div className="col-span-1" />
           </div>
 

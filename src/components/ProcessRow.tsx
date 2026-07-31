@@ -1,15 +1,24 @@
 "use client";
 
+import { useMemo } from "react";
 import {
+  CATEGORIA_PRAZO_KEYS,
+  CATEGORIAS_PRAZO,
+  CHECKLIST_ITEMS,
   ETAPAS,
   FONTES_RECURSO,
+  MODALIDADES_TRAMITE,
   PRIORIDADES,
+  type CategoriaPrazo,
+  type ModalidadeTramite,
   type Processo,
   type ProcessoUpdate,
 } from "@/lib/types";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { sugerirModalidadeTramite } from "@/lib/modalidade";
 import ProgressBar from "./ProgressBar";
 import PriorityBadge from "./PriorityBadge";
+import PrazoBadge from "./PrazoBadge";
 import StepSelector from "./StepSelector";
 import { useDraft } from "./DebouncedInput";
 
@@ -43,6 +52,16 @@ export default function ProcessRow({
     onUpdate({ observacoes: v || null })
   );
 
+  const sugestao = useMemo(
+    () =>
+      sugerirModalidadeTramite({
+        grupo_despesa: processo.grupo_despesa,
+        objeto: processo.objeto,
+        previsao_valor: processo.previsao_valor,
+      }),
+    [processo.grupo_despesa, processo.objeto, processo.previsao_valor]
+  );
+
   return (
     <div className="border-b border-border last:border-b-0">
       <button
@@ -56,7 +75,7 @@ export default function ProcessRow({
           </p>
         </div>
 
-        <div className="col-span-12 sm:col-span-4">
+        <div className="col-span-12 sm:col-span-3">
           <p className="truncate text-sm font-medium text-foreground" title={processo.objeto}>
             {processo.objeto}
           </p>
@@ -82,11 +101,19 @@ export default function ProcessRow({
           </p>
         </div>
 
-        <div className="col-span-6 sm:col-span-3">
+        <div className="col-span-6 sm:col-span-2">
           <ProgressBar etapaIdx={processo.etapa_idx} />
           <p className="mt-1 text-xs text-foreground-muted">
             {processo.etapa_idx + 1}. {ETAPAS[processo.etapa_idx]}
           </p>
+        </div>
+
+        <div className="col-span-12 sm:col-span-2">
+          <PrazoBadge
+            dataProvocacao={processo.data_provocacao}
+            categoriaPrazo={processo.categoria_prazo}
+            size="sm"
+          />
         </div>
 
         <div className="col-span-12 flex justify-end sm:col-span-1">
@@ -217,6 +244,128 @@ export default function ProcessRow({
               etapaIdx={processo.etapa_idx}
               onChange={(idx) => onUpdate({ etapa_idx: idx })}
             />
+          </Field>
+
+          <div className="rounded-sm border border-border bg-white p-4 md:col-span-2">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-foreground-muted">
+              Trâmite — IN SEAD nº 17/2021
+            </p>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="Modalidade de trâmite">
+                <select
+                  value={processo.modalidade_tramite}
+                  onChange={(e) =>
+                    onUpdate({
+                      modalidade_tramite: e.target.value as ModalidadeTramite,
+                    })
+                  }
+                  className="input"
+                >
+                  {MODALIDADES_TRAMITE.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Categoria de prazo (Art. 6º/7º)">
+                <select
+                  value={processo.categoria_prazo ?? ""}
+                  onChange={(e) =>
+                    onUpdate({
+                      categoria_prazo: (e.target.value || null) as CategoriaPrazo | null,
+                    })
+                  }
+                  className="input"
+                >
+                  <option value="">Não se aplica</option>
+                  {CATEGORIA_PRAZO_KEYS.map((k) => (
+                    <option key={k} value={k}>
+                      {k} — {CATEGORIAS_PRAZO[k].label} ({CATEGORIAS_PRAZO[k].dias}d úteis)
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <Field label="Data da provocação da SEAD">
+                <input
+                  type="date"
+                  className="input"
+                  value={processo.data_provocacao ?? ""}
+                  onChange={(e) =>
+                    onUpdate({ data_provocacao: e.target.value || null })
+                  }
+                />
+              </Field>
+
+              <Field label="Prazo para retorno à SEAD">
+                {processo.data_provocacao && processo.categoria_prazo ? (
+                  <PrazoBadge
+                    dataProvocacao={processo.data_provocacao}
+                    categoriaPrazo={processo.categoria_prazo}
+                  />
+                ) : (
+                  <p className="text-xs text-foreground-muted">
+                    Informe a categoria e a data de provocação para calcular.
+                  </p>
+                )}
+              </Field>
+            </div>
+
+            <div
+              className="mt-4 flex items-start gap-2 rounded-sm border border-border bg-[#f3f4f7] px-3 py-2 text-xs text-foreground-muted"
+              role="note"
+            >
+              <span aria-hidden>💡</span>
+              <div className="flex-1">
+                <p>
+                  <span className="font-semibold text-foreground">
+                    Sugestão: {sugestao.modalidade}.
+                  </span>{" "}
+                  {sugestao.motivo}
+                </p>
+                <p className="mt-0.5 italic">{sugestao.baseLegal}</p>
+              </div>
+              {processo.modalidade_tramite !== sugestao.modalidade && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdate({ modalidade_tramite: sugestao.modalidade })
+                  }
+                  className="shrink-0 rounded-sm border border-accent px-2 py-1 text-xs font-semibold text-accent hover:bg-accent hover:text-white"
+                >
+                  Aplicar sugestão
+                </button>
+              )}
+            </div>
+          </div>
+
+          <Field label="Checklist de documentos (Art. 3º)" full>
+            <div className="flex flex-col gap-2 rounded-sm border border-border bg-white p-3">
+              {CHECKLIST_ITEMS.map((item) => (
+                <label
+                  key={item.key}
+                  className="flex items-start gap-2 text-sm text-foreground"
+                >
+                  <input
+                    type="checkbox"
+                    className="mt-0.5"
+                    checked={Boolean(processo.checklist_documentos?.[item.key])}
+                    onChange={(e) =>
+                      onUpdate({
+                        checklist_documentos: {
+                          ...processo.checklist_documentos,
+                          [item.key]: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  {item.label}
+                </label>
+              ))}
+            </div>
           </Field>
 
           <Field label="Observações" full>

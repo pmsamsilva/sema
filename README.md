@@ -17,7 +17,13 @@ editando os mesmos dados em tempo real.
    para a tabela.
 3. Ainda no SQL Editor, execute `supabase/seed.sql` para popular a tabela com
    os 32 processos iniciais (todos começam na etapa "Planejamento (DFD)").
-4. Vá em **Project Settings → API** e copie:
+4. **Se você já tinha rodado uma versão anterior deste painel** (sem os
+   campos de trâmite/prazo da IN SEAD nº 17/2021), não rode `schema.sql` de
+   novo — em vez disso, execute
+   `supabase/migrations/002_tramite_prazo.sql`, que adiciona as colunas novas
+   (`modalidade_tramite`, `categoria_prazo`, `data_provocacao`,
+   `checklist_documentos`) sem apagar nenhum dado existente.
+5. Vá em **Project Settings → API** e copie:
    - **Project URL** → variável `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public key** → variável `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 
@@ -82,6 +88,11 @@ Tesouro / 2 Emenda Estadual / 3 Outros), `previsao_valor`, `responsavel`,
 `numero_sei`, `link_sei`, `sei_abertura`, `sei_etp`, `sei_tr`,
 `observacoes`, `updated_at` (atualizado automaticamente a cada edição).
 
+Campos do fluxo da IN SEAD nº 17/2021: `modalidade_tramite` ("Direto pela
+Secretaria" / "Via SEAD" / "Não classificado"), `categoria_prazo` (I a VI,
+ver tabela abaixo), `data_provocacao` (data em que a SEAD solicitou
+manifestação) e `checklist_documentos` (jsonb com os itens do Art. 3º).
+
 Etapas (`etapa_idx` 0 a 9):
 
 0. Planejamento (DFD)
@@ -110,3 +121,35 @@ Etapas (`etapa_idx` 0 a 9):
   Supabase Realtime.
 - Tela de senha única (variável `ACCESS_PASSWORD`), com sessão mantida em
   cookie para não pedir senha a cada acesso.
+
+## Regras da IN SEAD nº 17/2021
+
+- **Modalidade de trâmite**: cada processo indica se corre "Direto pela
+  Secretaria", "Via SEAD" ou está "Não classificado". Ao lado do campo, o
+  painel exibe uma sugestão (não vinculante) baseada no Art. 3º:
+  - Se `grupo_despesa` for "SAÚDE ANIMAL" ou "ZOOLÓGICO" e o objeto envolver
+    medicamentos, vacinas, insumos veterinários ou exames/procedimentos
+    laboratoriais, sugere "Direto pela Secretaria" (Art. 3º, §único, alínea
+    "d" — insumos para animais sob tutela do município).
+  - Caso contrário, sugere pela regra geral de valor: até R$ 10.000,00 →
+    "Direto pela Secretaria" (a Secretaria pesquisa e envia 3 orçamentos à
+    SEAD); acima disso → "Via SEAD".
+  - A sugestão nunca altera o campo sozinha — o usuário confirma clicando em
+    "Aplicar sugestão" ou escolhe outra opção manualmente.
+- **Categoria de prazo** (Art. 6º/7º): I a VI, cada uma com um prazo em dias
+  úteis para a Secretaria responder à SEAD quando provocada (categorias I,
+  II, III e VI = 5 dias úteis; IV e V = 2 dias úteis).
+- **Cálculo de prazo**: a partir de `data_provocacao` + `categoria_prazo`, o
+  painel soma os dias úteis (excluindo sábados, domingos, feriados nacionais
+  fixos e os feriados móveis calculados a partir da Páscoa — Carnaval,
+  Sexta-feira Santa e Corpus Christi) e mostra um selo colorido, tanto na
+  linha recolhida quanto no painel expandido:
+  - 🟢 verde — dentro do prazo, com dias úteis restantes;
+  - 🟠 âmbar — vencendo (vence hoje ou amanhã);
+  - 🔴 vermelho — vencido, com os dias úteis de atraso.
+- **Checklist de documentos** (Art. 3º): itens informativos que não travam o
+  fluxo — solicitação/ofício, TR/memorial descritivo, estudo de mercado,
+  orçamentos formais, planilha de custos e reserva financeira.
+- **Filtros**: além de grupo, prioridade e etapa, é possível filtrar por
+  modalidade de trâmite e por status de prazo (dentro do prazo / vencendo /
+  vencido).

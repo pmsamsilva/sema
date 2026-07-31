@@ -1,13 +1,31 @@
 "use client";
 
-import { ETAPAS, PRIORIDADES } from "@/lib/types";
+import { ETAPAS, MODALIDADES_TRAMITE, PRIORIDADES } from "@/lib/types";
+import type { PrazoSituacao } from "@/lib/prazos";
 
 export interface FiltersState {
   grupo: string;
   prioridade: string;
   etapa: string;
   busca: string;
+  modalidade: string;
+  statusPrazo: string;
 }
+
+const OPCOES_STATUS_PRAZO: { value: PrazoSituacao; label: string }[] = [
+  { value: "dentro_prazo", label: "Dentro do prazo" },
+  { value: "vencendo", label: "Vencendo" },
+  { value: "vencido", label: "Vencido" },
+];
+
+export const EMPTY_FILTERS: FiltersState = {
+  grupo: "",
+  prioridade: "",
+  etapa: "",
+  busca: "",
+  modalidade: "",
+  statusPrazo: "",
+};
 
 export default function Filters({
   grupos,
@@ -18,6 +36,14 @@ export default function Filters({
   filters: FiltersState;
   onChange: (filters: FiltersState) => void;
 }) {
+  const temFiltroAtivo =
+    filters.grupo ||
+    filters.prioridade ||
+    filters.etapa ||
+    filters.busca ||
+    filters.modalidade ||
+    filters.statusPrazo;
+
   return (
     <div className="flex flex-col gap-3 rounded-sm border border-border bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center">
       <input
@@ -67,10 +93,36 @@ export default function Filters({
         ))}
       </select>
 
-      {(filters.grupo || filters.prioridade || filters.etapa || filters.busca) && (
+      <select
+        value={filters.modalidade}
+        onChange={(e) => onChange({ ...filters, modalidade: e.target.value })}
+        className="rounded-sm border border-border bg-white px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-accent"
+      >
+        <option value="">Todas as modalidades de trâmite</option>
+        {MODALIDADES_TRAMITE.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+
+      <select
+        value={filters.statusPrazo}
+        onChange={(e) => onChange({ ...filters, statusPrazo: e.target.value })}
+        className="rounded-sm border border-border bg-white px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-accent"
+      >
+        <option value="">Todos os prazos SEAD</option>
+        {OPCOES_STATUS_PRAZO.map(({ value, label }) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+
+      {temFiltroAtivo && (
         <button
           type="button"
-          onClick={() => onChange({ grupo: "", prioridade: "", etapa: "", busca: "" })}
+          onClick={() => onChange(EMPTY_FILTERS)}
           className="text-sm font-medium text-accent underline-offset-2 hover:underline"
         >
           Limpar filtros

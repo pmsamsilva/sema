@@ -1,5 +1,14 @@
 -- Schema para o painel de acompanhamento de contratações/licitações da SEMA
 -- Execute este script inteiro no SQL Editor do Supabase (painel do projeto > SQL Editor > New query)
+--
+-- Se você já tem uma tabela "processos" criada por uma versão anterior deste
+-- painel, NÃO rode este arquivo de novo (o "create table if not exists" não
+-- adiciona colunas em tabela existente) — use
+-- supabase/migrations/002_tramite_prazo.sql em vez disso.
+--
+-- Os campos modalidade_tramite, categoria_prazo, data_provocacao e
+-- checklist_documentos implementam o fluxo da Instrução Normativa SEAD nº
+-- 17/2021 (Prefeitura de Sorocaba).
 
 create extension if not exists "pgcrypto";
 
@@ -18,6 +27,11 @@ create table if not exists public.processos (
   sei_etp text,
   sei_tr text,
   observacoes text,
+  modalidade_tramite text not null default 'Não classificado'
+    check (modalidade_tramite in ('Direto pela Secretaria', 'Via SEAD', 'Não classificado')),
+  categoria_prazo text check (categoria_prazo in ('I', 'II', 'III', 'IV', 'V', 'VI')),
+  data_provocacao date,
+  checklist_documentos jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
 
