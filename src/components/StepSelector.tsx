@@ -5,9 +5,11 @@ import { ETAPAS } from "@/lib/types";
 export default function StepSelector({
   etapaIdx,
   onChange,
+  disabled,
 }: {
   etapaIdx: number;
   onChange: (idx: number) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -18,14 +20,15 @@ export default function StepSelector({
           <button
             key={label}
             type="button"
+            disabled={disabled}
             onClick={() => onChange(idx)}
             title={label}
-            className={`flex items-center gap-2 rounded-sm border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`flex items-center gap-2 rounded-sm border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
               state === "current"
                 ? "border-accent bg-accent text-white"
                 : state === "done"
                   ? "border-border bg-[#e9ecf2] text-foreground"
-                  : "border-border bg-white text-foreground-muted hover:border-accent/50"
+                  : `border-border bg-white text-foreground-muted ${disabled ? "" : "hover:border-accent/50"}`
             }`}
           >
             <span

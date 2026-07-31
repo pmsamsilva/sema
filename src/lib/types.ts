@@ -116,9 +116,42 @@ export interface Processo {
   categoria_prazo: CategoriaPrazo | null;
   data_provocacao: string | null;
   checklist_documentos: ChecklistDocumentos;
+  ultima_alteracao_por: string | null;
+  ultima_alteracao_em: string | null;
   updated_at: string;
 }
 
 export type ProcessoUpdate = Partial<
-  Omit<Processo, "id" | "updated_at">
+  Omit<
+    Processo,
+    "id" | "updated_at" | "ultima_alteracao_por" | "ultima_alteracao_em"
+  >
 >;
+
+// Módulo de autenticação — usuários individuais e níveis de acesso.
+export const NIVEIS_ACESSO = ["admin", "edicao", "visualizacao"] as const;
+export type NivelAcesso = (typeof NIVEIS_ACESSO)[number];
+
+export const NIVEL_ACESSO_LABELS: Record<NivelAcesso, string> = {
+  admin: "Administrador",
+  edicao: "Edição",
+  visualizacao: "Visualização",
+};
+
+export interface Usuario {
+  id: string;
+  usuario: string;
+  nome_exibicao: string;
+  nivel_acesso: NivelAcesso;
+  ativo: boolean;
+  criado_em: string;
+  criado_por: string | null;
+}
+
+export interface SessaoUsuario {
+  token: string;
+  id: string;
+  usuario: string;
+  nome_exibicao: string;
+  nivel_acesso: NivelAcesso;
+}

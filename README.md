@@ -12,28 +12,38 @@ editando os mesmos dados em tempo real.
 
 1. Crie um projeto em [supabase.com](https://supabase.com) (se ainda não tiver um).
 2. Abra **SQL Editor** → **New query**, cole o conteúdo de `supabase/schema.sql`
-   e execute. Isso cria a tabela `processos`, o trigger que atualiza
-   `updated_at` automaticamente, as políticas de acesso e habilita o Realtime
-   para a tabela.
-3. Ainda no SQL Editor, execute `supabase/seed.sql` para popular a tabela com
-   os 32 processos iniciais (todos começam na etapa "Planejamento (DFD)").
-4. **Se você já tinha rodado uma versão anterior deste painel** (sem os
-   campos de trâmite/prazo da IN SEAD nº 17/2021), não rode `schema.sql` de
-   novo — em vez disso, execute
-   `supabase/migrations/002_tramite_prazo.sql`, que adiciona as colunas novas
-   (`modalidade_tramite`, `categoria_prazo`, `data_provocacao`,
-   `checklist_documentos`) sem apagar nenhum dado existente.
+   e execute. Isso cria as tabelas `processos` e `usuarios`, os triggers de
+   auditoria, o Realtime e as políticas de RLS por nível de acesso.
+3. Ainda no SQL Editor, execute, nesta ordem:
+   - `supabase/seed.sql` — os 32 processos iniciais.
+   - `supabase/seed_usuarios.sql` — os 2 usuários iniciais (`admin` e
+     `bemestar`; senhas na seção 4 abaixo).
+4. **Se você já tinha rodado uma versão anterior deste painel** (a que usava
+   senha única), NÃO rode `schema.sql` de novo — em vez disso, rode em ordem
+   os arquivos que ainda faltam em `supabase/migrations/` (eles são aditivos
+   e não apagam dados):
+   - `002_tramite_prazo.sql` (se ainda não rodou) — campos da IN SEAD nº 17/2021.
+   - `004_usuarios_auth.sql` — tabela `usuarios` + RLS por nível de acesso.
+   Depois rode `supabase/seed_usuarios.sql`.
+   **Rode isso ANTES de publicar o código novo** — sem a tabela `usuarios`
+   ninguém consegue fazer login, já que a senha única deixou de existir.
 5. Vá em **Project Settings → API** e copie:
    - **Project URL** → variável `NEXT_PUBLIC_SUPABASE_URL`
    - **anon public key** → variável `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - **service_role key** → variável `SUPABASE_SERVICE_ROLE_KEY` (secreta —
+     nunca exponha no navegador; usada só na rota de login para localizar o
+     usuário antes de existir qualquer sessão)
+6. Ainda em **Project Settings → API**, abra **JWT Settings** e copie o
+   **JWT Secret** → variável `SUPABASE_JWT_SECRET` (também secreta).
 
-> Observação sobre segurança: o acesso ao Supabase é liberado para a chave
-> anon (leitura e escrita) porque o sistema não usa login individual do
-> Supabase Auth — a proteção é a senha única da aplicação. Isso é adequado
-> para uma ferramenta interna com link não divulgado publicamente. Se no
-> futuro for necessário reforçar a segurança por trás da senha, o próximo
-> passo seria mover as escritas para uma API route usando a `service_role
-> key` (nunca exposta ao navegador).
+> Como funciona o login: cada usuário tem uma linha em `usuarios` com a senha
+> em hash bcrypt (nunca em texto puro). No login, a aplicação confere a senha
+> e assina um token (JWT) com o mesmo segredo que o Supabase usa para
+> validar requisições — por isso as políticas de RLS em `processos` e
+> `usuarios` conseguem checar `auth.jwt() ->> 'nivel_acesso'` diretamente no
+> banco, sem depender do Supabase Auth. Isso significa que a restrição por
+> nível de acesso (admin/edição/visualização) é aplicada pelo próprio
+> Postgres, não só pela interface.
 
 ## 2. Configurar as variáveis de ambiente localmente
 
@@ -46,11 +56,9 @@ cp .env.local.example .env.local
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-ACCESS_PASSWORD=escolha-uma-senha-forte
+SUPABASE_SERVICE_ROLE_KEY=eyJ...
+SUPABASE_JWT_SECRET=...
 ```
-
-`ACCESS_PASSWORD` é a senha única que todos os usuários vão digitar para
-entrar no painel (não é um cadastro individual).
 
 ## 3. Rodar localmente
 
@@ -59,19 +67,41 @@ npm install
 npm run dev
 ```
 
-Abra [http://localhost:3000](http://localhost:3000). Ele vai pedir a senha de
-acesso (a mesma configurada em `ACCESS_PASSWORD`) e depois mostrar o painel.
+Abra [http://localhost:3000](http://localhost:3000). Ele vai pedir usuário e
+senha — use um dos usuários criados no passo 1.4.
 
-## 4. Publicar no Vercel
+## 4. Usuários iniciais e troca de senha
+
+| Usuário | Senha inicial | Nível de acesso | Nome de exibição |
+|---|---|---|---|
+| `admin` | `andmat2008` | admin | Administrador |
+| `bemestar` | `semabe` | edição | Bem-Estar Animal |
+
+**Antes de divulgar o link para as chefias**: faça login como `admin`, abra
+**Usuários** no topo do painel e troque a senha do `admin` (botão "Redefinir
+senha") por uma senha definitiva — `andmat2008` é só para o primeiro acesso.
+A partir daí, o próprio painel de administração de usuários é o lugar para
+criar novos usuários, mudar nível de acesso, desativar quem sair da equipe e
+redefinir senhas — nenhuma dessas operações precisa mais do SQL Editor.
+
+Níveis de acesso:
+
+- **admin** — acesso completo, incluindo o painel de administração de usuários.
+- **edição** — vê e edita todos os processos (etapas, SEI, checklist,
+  observações etc.), mas não vê nem acessa a administração de usuários.
+- **visualização** — acesso somente leitura a todos os processos; nenhum
+  campo, seletor ou botão de edição fica habilitado.
+
+## 5. Publicar no Vercel
 
 1. Suba este projeto para um repositório novo no GitHub (se ainda não estiver
    em um).
 2. Acesse [vercel.com](https://vercel.com), clique em **Add New → Project** e
    importe esse repositório ("Import Project").
-3. Na tela de configuração, abra **Environment Variables** e adicione as três
-   variáveis do passo 2 (`NEXT_PUBLIC_SUPABASE_URL`,
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ACCESS_PASSWORD`) com os mesmos valores
-   do seu `.env.local`.
+3. Na tela de configuração, abra **Environment Variables** e adicione as
+   quatro variáveis do passo 2 (`NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`,
+   `SUPABASE_JWT_SECRET`) com os mesmos valores do seu `.env.local`.
 4. Clique em **Deploy**.
 5. Ao final, o Vercel gera um link (algo como `sema-licitacoes.vercel.app`) —
    esse é o link para compartilhar com as chefias.
@@ -119,8 +149,8 @@ Etapas (`etapa_idx` 0 a 9):
 - Edições salvam automaticamente no Supabase (com debounce nos campos de
   texto) e são propagadas em tempo real para todos os usuários conectados via
   Supabase Realtime.
-- Tela de senha única (variável `ACCESS_PASSWORD`), com sessão mantida em
-  cookie para não pedir senha a cada acesso.
+- Login individual (usuário + senha) com sessão de 7 dias em cookie, níveis
+  de acesso e painel de administração de usuários — ver seção abaixo.
 
 ## Regras da IN SEAD nº 17/2021
 
@@ -153,3 +183,38 @@ Etapas (`etapa_idx` 0 a 9):
 - **Filtros**: além de grupo, prioridade e etapa, é possível filtrar por
   modalidade de trâmite e por status de prazo (dentro do prazo / vencendo /
   vencido).
+
+## Módulo de autenticação e níveis de acesso
+
+- **Login individual**: tabela `usuarios` (usuário, senha em hash bcrypt,
+  nome de exibição, nível de acesso, ativo, criado em/por). Sem cadastro
+  público — só um admin cria novos usuários, pelo painel em **Usuários**.
+- **Sessão**: ao logar, a aplicação assina um JWT (7 dias) guardado num
+  cookie `httpOnly`. O middleware (`src/proxy.ts`) valida esse token em toda
+  navegação e redireciona para `/login` se estiver ausente/expirado/inválido.
+- **Reforço em duas camadas**: além da interface esconder/desabilitar o que
+  cada nível não pode fazer, as políticas de RLS do Postgres também
+  verificam o nível de acesso do token (`auth.jwt() ->> 'nivel_acesso'`) —
+  então mesmo chamando a API do Supabase diretamente (fora da interface), um
+  usuário de "visualização" não consegue gravar em `processos`, e ninguém
+  além de "admin" consegue ler/gravar em `usuarios` (exceto a própria linha).
+- **Auditoria**: cada `UPDATE` em `processos` grava automaticamente
+  `ultima_alteracao_por` (nome de exibição) e `ultima_alteracao_em`
+  (timestamp), lidos do JWT da requisição por um trigger no banco — não é um
+  campo que o front-end envia, então não pode ser forjado. Aparece no rodapé
+  do painel expandido de cada processo.
+- **Desativação, não exclusão**: "desativar" um usuário só marca `ativo =
+  false` (bloqueia login) — o nome de exibição continua aparecendo nos
+  registros de auditoria antigos. Não há operação de exclusão na interface.
+- **Painel de administração de usuários** (`/admin`, só para nível admin):
+  lista todos os usuários, cria novos (com senha gerada automaticamente e
+  botão de copiar, ou senha manual), edita nível de acesso, ativa/desativa e
+  redefine senha. Um admin não consegue desativar a própria conta pelo
+  painel (evita se autobloquear).
+- **Limitação a ter em mente**: a sessão dura até 7 dias ou até o logout. Se
+  um admin desativar alguém que já está logado, o acesso dessa pessoa só é
+  efetivamente cortado quando o token expirar ou ela fizer logout — a
+  desativação impede login *novo*, mas não encerra uma sessão já aberta na
+  hora. Para revogação imediata, seria necessário um mecanismo adicional
+  (ex.: checar `ativo` a cada requisição), que não foi implementado nesta
+  versão para manter o modelo simples.

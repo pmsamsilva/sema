@@ -14,7 +14,7 @@ import {
   type Processo,
   type ProcessoUpdate,
 } from "@/lib/types";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { sugerirModalidadeTramite } from "@/lib/modalidade";
 import ProgressBar from "./ProgressBar";
 import PriorityBadge from "./PriorityBadge";
@@ -27,11 +27,13 @@ export default function ProcessRow({
   expanded,
   onToggle,
   onUpdate,
+  somenteLeitura = false,
 }: {
   processo: Processo;
   expanded: boolean;
   onToggle: () => void;
   onUpdate: (patch: ProcessoUpdate) => void;
+  somenteLeitura?: boolean;
 }) {
   const numeroSei = useDraft(processo.numero_sei ?? "", (v) =>
     onUpdate({ numero_sei: v || null })
@@ -132,6 +134,7 @@ export default function ProcessRow({
             <select
               value={processo.fonte_recurso}
               onChange={(e) => onUpdate({ fonte_recurso: Number(e.target.value) })}
+              disabled={somenteLeitura}
               className="input"
             >
               {Object.entries(FONTES_RECURSO).map(([value, label]) => (
@@ -149,6 +152,7 @@ export default function ProcessRow({
               value={responsavel.draft}
               onChange={(e) => responsavel.onChange(e.target.value)}
               onBlur={responsavel.onBlur}
+              disabled={somenteLeitura}
             />
           </Field>
 
@@ -158,6 +162,7 @@ export default function ProcessRow({
               onChange={(e) =>
                 onUpdate({ prioridade: e.target.value as Processo["prioridade"] })
               }
+              disabled={somenteLeitura}
               className="input"
             >
               {PRIORIDADES.map((p) => (
@@ -175,6 +180,7 @@ export default function ProcessRow({
               value={numeroSei.draft}
               onChange={(e) => numeroSei.onChange(e.target.value)}
               onBlur={numeroSei.onBlur}
+              disabled={somenteLeitura}
             />
           </Field>
 
@@ -187,6 +193,7 @@ export default function ProcessRow({
                 value={linkSei.draft}
                 onChange={(e) => linkSei.onChange(e.target.value)}
                 onBlur={linkSei.onBlur}
+                disabled={somenteLeitura}
               />
               <a
                 href={processo.link_sei ?? "#"}
@@ -213,6 +220,7 @@ export default function ProcessRow({
               className="input"
               value={processo.sei_abertura ?? ""}
               onChange={(e) => onUpdate({ sei_abertura: e.target.value || null })}
+              disabled={somenteLeitura}
             />
             <p className="mt-1 text-xs text-foreground-muted">
               {formatDate(processo.sei_abertura)}
@@ -226,6 +234,7 @@ export default function ProcessRow({
               value={seiEtp.draft}
               onChange={(e) => seiEtp.onChange(e.target.value)}
               onBlur={seiEtp.onBlur}
+              disabled={somenteLeitura}
             />
           </Field>
 
@@ -236,6 +245,7 @@ export default function ProcessRow({
               value={seiTr.draft}
               onChange={(e) => seiTr.onChange(e.target.value)}
               onBlur={seiTr.onBlur}
+              disabled={somenteLeitura}
             />
           </Field>
 
@@ -243,6 +253,7 @@ export default function ProcessRow({
             <StepSelector
               etapaIdx={processo.etapa_idx}
               onChange={(idx) => onUpdate({ etapa_idx: idx })}
+              disabled={somenteLeitura}
             />
           </Field>
 
@@ -260,6 +271,7 @@ export default function ProcessRow({
                       modalidade_tramite: e.target.value as ModalidadeTramite,
                     })
                   }
+                  disabled={somenteLeitura}
                   className="input"
                 >
                   {MODALIDADES_TRAMITE.map((m) => (
@@ -278,6 +290,7 @@ export default function ProcessRow({
                       categoria_prazo: (e.target.value || null) as CategoriaPrazo | null,
                     })
                   }
+                  disabled={somenteLeitura}
                   className="input"
                 >
                   <option value="">Não se aplica</option>
@@ -297,6 +310,7 @@ export default function ProcessRow({
                   onChange={(e) =>
                     onUpdate({ data_provocacao: e.target.value || null })
                   }
+                  disabled={somenteLeitura}
                 />
               </Field>
 
@@ -328,7 +342,7 @@ export default function ProcessRow({
                 </p>
                 <p className="mt-0.5 italic">{sugestao.baseLegal}</p>
               </div>
-              {processo.modalidade_tramite !== sugestao.modalidade && (
+              {!somenteLeitura && processo.modalidade_tramite !== sugestao.modalidade && (
                 <button
                   type="button"
                   onClick={() =>
@@ -351,8 +365,9 @@ export default function ProcessRow({
                 >
                   <input
                     type="checkbox"
-                    className="mt-0.5"
+                    className="mt-0.5 disabled:cursor-not-allowed"
                     checked={Boolean(processo.checklist_documentos?.[item.key])}
+                    disabled={somenteLeitura}
                     onChange={(e) =>
                       onUpdate({
                         checklist_documentos: {
@@ -374,8 +389,15 @@ export default function ProcessRow({
               value={observacoes.draft}
               onChange={(e) => observacoes.onChange(e.target.value)}
               onBlur={observacoes.onBlur}
+              disabled={somenteLeitura}
             />
           </Field>
+
+          <p className="text-xs text-foreground-muted md:col-span-2">
+            {processo.ultima_alteracao_por
+              ? `Última alteração por ${processo.ultima_alteracao_por} em ${formatDateTime(processo.ultima_alteracao_em)}`
+              : "Nenhuma alteração registrada desde a criação do processo."}
+          </p>
         </div>
       )}
     </div>

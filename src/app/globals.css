@@ -76,4 +76,9 @@ textarea {
   .input:focus {
     border-color: var(--accent);
   }
+  .input:disabled {
+    background: #eef0f3;
+    color: var(--foreground-muted);
+    cursor: not-allowed;
+  }
 }

@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase";
-import type { Processo, ProcessoUpdate } from "@/lib/types";
+import type { Processo, ProcessoUpdate, SessaoUsuario } from "@/lib/types";
 import { calcularStatusPrazo } from "@/lib/prazos";
 import SummaryCards from "./SummaryCards";
 import Filters, { EMPTY_FILTERS, type FiltersState } from "./Filters";
@@ -11,15 +12,18 @@ import ProcessRow from "./ProcessRow";
 
 export default function Dashboard({
   initialProcessos,
+  sessao,
 }: {
   initialProcessos: Processo[];
+  sessao: SessaoUsuario;
 }) {
   const router = useRouter();
-  const supabase = useMemo(() => createClient(), []);
+  const supabase = useMemo(() => createClient(sessao.token), [sessao.token]);
   const [processos, setProcessos] = useState<Processo[]>(initialProcessos);
   const [filters, setFilters] = useState<FiltersState>(EMPTY_FILTERS);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  const podeEditar = sessao.nivel_acesso === "admin" || sessao.nivel_acesso === "edicao";
 
   useEffect(() => {
     const channel = supabase
@@ -52,6 +56,7 @@ export default function Dashboard({
   }, [supabase]);
 
   async function handleUpdate(id: string, patch: ProcessoUpdate) {
+    if (!podeEditar) return;
     setProcessos((current) =>
       current.map((p) => (p.id === id ? { ...p, ...patch } : p))
     );
@@ -109,6 +114,18 @@ export default function Dashboard({
               />
               {connected ? "Atualização em tempo real ativa" : "Conectando…"}
             </span>
+            <span className="text-xs text-foreground-muted">
+              <span className="font-semibold text-foreground">{sessao.nome_exibicao}</span>
+              {sessao.nivel_acesso === "visualizacao" && " · somente leitura"}
+            </span>
+            {sessao.nivel_acesso === "admin" && (
+              <Link
+                href="/admin"
+                className="rounded-sm border border-border px-3 py-1.5 text-xs font-semibold text-foreground-muted hover:border-accent hover:text-accent"
+              >
+                Usuários
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleLogout}
@@ -149,6 +166,7 @@ export default function Dashboard({
                   setExpandedId(expandedId === processo.id ? null : processo.id)
                 }
                 onUpdate={(patch) => handleUpdate(processo.id, patch)}
+                somenteLeitura={!podeEditar}
               />
             ))
           )}

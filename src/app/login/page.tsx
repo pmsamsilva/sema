@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [password, setPassword] = useState("");
+  const [usuario, setUsuario] = useState("");
+  const [senha, setSenha] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -18,12 +19,12 @@ export default function LoginPage() {
       const res = await fetch("/api/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ usuario, senha }),
       });
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? "Senha incorreta.");
+        setError(body.error ?? "Usuário ou senha inválidos.");
         setLoading(false);
         return;
       }
@@ -31,7 +32,7 @@ export default function LoginPage() {
       router.replace("/");
       router.refresh();
     } catch {
-      setError("Não foi possível validar a senha. Tente novamente.");
+      setError("Não foi possível validar o login. Tente novamente.");
       setLoading(false);
     }
   }
@@ -46,21 +47,36 @@ export default function LoginPage() {
           Painel de Contratações — SEMA
         </h1>
         <p className="mt-2 text-sm text-foreground-muted">
-          Acompanhamento de processos de contratação e licitação. Informe a
-          senha de acesso para continuar.
+          Acompanhamento de processos de contratação e licitação. Entre com
+          seu usuário e senha para continuar.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-3">
-          <label className="text-sm font-medium text-foreground" htmlFor="password">
-            Senha de acesso
+          <label className="text-sm font-medium text-foreground" htmlFor="usuario">
+            Usuário
           </label>
           <input
-            id="password"
-            type="password"
+            id="usuario"
+            type="text"
             autoFocus
             required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="username"
+            value={usuario}
+            onChange={(e) => setUsuario(e.target.value)}
+            className="rounded-sm border border-border bg-white px-3 py-2 text-sm text-foreground outline-none focus:border-accent"
+            placeholder="usuario"
+          />
+
+          <label className="mt-1 text-sm font-medium text-foreground" htmlFor="senha">
+            Senha
+          </label>
+          <input
+            id="senha"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={senha}
+            onChange={(e) => setSenha(e.target.value)}
             className="rounded-sm border border-border bg-white px-3 py-2 text-sm text-foreground outline-none focus:border-accent"
             placeholder="••••••••"
           />
